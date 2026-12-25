@@ -8,3 +8,5 @@ node_modules/
 test-results/
 playwright-report/
 *.log
+next-env.d.ts
+/AGENTS.md
