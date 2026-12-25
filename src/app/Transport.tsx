@@ -1,6 +1,8 @@
+import { allocation } from "@/lib/transport";
 import { db } from "@/lib/db";
 import type { User } from "@prisma/client";
 import Form from "./Form";
+import Scanner from "./Scanner";
 import QR from "qrcode";
 export default async function Transport({ user: u }: { user: User }) {
   const points = await db.collectionPoint.findMany({
@@ -53,7 +55,14 @@ export default async function Transport({ user: u }: { user: User }) {
       pointId: { in: points.map((p) => p.id) },
     },
   });
-  if (u.role === "Sorter")
+  if (u.role === "Sorter") {
+    const intakes = await db.intake.findMany({
+      where: { bagId: { in: bags.map((b) => b.id) } },
+    });
+    const usable = (b: (typeof bags)[number]) => {
+      const intake = intakes.find((i) => i.bagId === b.id)!;
+      return allocation(intake.receivedGrams, intake.rejectGrams, b.grams);
+    };
     return (
       <>
         <h2>Sorting centre</h2>
@@ -66,7 +75,8 @@ export default async function Transport({ user: u }: { user: User }) {
                 {name(b.materialId)} · {b.code}
               </h3>
               <p>{b.grams} g declared</p>
-              <Form op="receive">
+              <Form op="receive" id={b.code}>
+                <Scanner code={b.code} />
                 <label>
                   Scan or type code
                   <input required name="code" defaultValue={b.code} />
@@ -99,32 +109,43 @@ export default async function Transport({ user: u }: { user: User }) {
               <h3>
                 {name(b.materialId)} · {b.code}
               </h3>
+              <p>{usable(b)} g available after reweighing and rejects</p>
               <Form op="sort" id={b.code}>
-                {!!b.quantity && (
-                  <label>
-                    Reusable pieces
-                    <input
-                      type="number"
-                      name="quantity"
-                      max={b.quantity}
-                      defaultValue={b.quantity}
-                    />
-                  </label>
+                {usable(b) === 0 ? (
+                  <>
+                    <input type="hidden" name="route" value="recycle" />
+                    <button>Close rejected bag</button>
+                  </>
+                ) : (
+                  <>
+                    {!!b.quantity && (
+                      <label>
+                        Reusable pieces
+                        <input
+                          type="number"
+                          name="quantity"
+                          max={b.quantity}
+                          defaultValue={b.quantity}
+                        />
+                      </label>
+                    )}
+                    <label>
+                      Route
+                      <select name="route">
+                        {!!b.quantity && <option value="reuse">Reuse</option>}
+                        <option value="recycle">Recycle</option>
+                      </select>
+                    </label>
+                    <button>Create lot</button>
+                  </>
                 )}
-                <label>
-                  Route
-                  <select name="route">
-                    {!!b.quantity && <option value="reuse">Reuse</option>}
-                    <option value="recycle">Recycle</option>
-                  </select>
-                </label>
-                <button>Create lot</button>
               </Form>
             </article>
           ) : null,
         )}
       </>
     );
+  }
   const drivers =
     u.role === "Admin"
       ? await db.user.findMany({ where: { role: "Driver", active: true } })

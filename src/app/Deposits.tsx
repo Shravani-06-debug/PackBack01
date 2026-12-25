@@ -1,6 +1,6 @@
 import { translate } from "@/lib/i18n";
 import { db } from "@/lib/db";
-import { money } from "@/lib/prices";
+import { money, price } from "@/lib/prices";
 import type { User } from "@prisma/client";
 import Form from "./Form";
 import Line from "./Line";
@@ -31,6 +31,17 @@ export default async function Deposits({ user: u }: { user: User }) {
             Name if new
             <input name="name" />
           </label>
+          <label>
+            Society if new
+            <select name="society">
+              <option value="">None</option>
+              {(await db.society.findMany()).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
           <button>Find or register</button>
         </Form>
       )}
@@ -56,11 +67,18 @@ export default async function Deposits({ user: u }: { user: User }) {
               {lines.map((l) => {
                 const m = items.find((m) => m.id === l.materialId)!;
                 return (
-                  <p key={l.id}>
+                  <div key={l.id}>
                     {m.icon} {tr(m.name)} · {l.grams} g{" "}
                     {l.quantity ? "/ " + l.quantity + " pcs" : ""} · {l.grade}{" "}
                     {l.reason} · {money(l.amountPaise)}
-                  </p>
+                    {d.status === "DRAFT" && (
+                      <Form op="removeLine" id={d.id}>
+                        <button name="line" value={l.id}>
+                          Remove line
+                        </button>
+                      </Form>
+                    )}
+                  </div>
                 );
               })}
               <h3>
@@ -69,7 +87,21 @@ export default async function Deposits({ user: u }: { user: User }) {
               </h3>
               {d.status === "DRAFT" ? (
                 <>
-                  <Line key={key} nonce={key} items={items} id={d.id} />
+                  <Line
+                    key={key}
+                    nonce={key}
+                    items={await Promise.all(
+                      items.map(async (m) => {
+                        const p = await price(db, m.id, d.createdAt);
+                        return {
+                          ...m,
+                          rate: money(p.buyRate) + " / " + m.unit,
+                          enabled: m.stream !== "sponsored" || p.sponsor > 0,
+                        };
+                      }),
+                    )}
+                    id={d.id}
+                  />
                   {!!lines.length && (
                     <Form op="send" id={d.id}>
                       <button>Send OTP</button>

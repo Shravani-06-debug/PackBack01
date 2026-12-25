@@ -39,12 +39,17 @@ export async function leaderboard() {
       (b) => b.id === links.find((l) => l.lineId === line.id)?.bagId,
     );
     if (!bag) continue;
-    const lot = sources.find((s) => s.bagId === bag.id);
-    const sale = sales.find((s) => s.lotId === lot?.lotId);
+    const ids = new Set(
+      sources.filter((s) => s.bagId === bag.id).map((s) => s.lotId),
+    );
+    const accepted = sales.reduce(
+      (sum, s) => sum + (ids.has(s.lotId) ? s.acceptedGrams : 0),
+      0,
+    );
     rows.push({
       society: user.societyId,
       user: user.id,
-      grams: (line.grams * (sale?.acceptedGrams || 0)) / bag.grams,
+      grams: (line.grams * accepted) / bag.grams,
     });
   }
   return rank(rows);

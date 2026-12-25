@@ -57,79 +57,97 @@ export default async function Proof({
             where: { id: link.bagId },
           });
           const intake = await db.intake.findUnique({ where: { bagId: b.id } });
-          const source = await db.lotSource.findUnique({
+          const sources = await db.lotSource.findMany({
             where: { bagId: b.id },
           });
-          const lot =
-            source &&
-            (await db.lot.findUnique({ where: { id: source.lotId } }));
-          const sale =
-            lot && (await db.sale.findUnique({ where: { lotId: lot.id } }));
-          const status = sale?.processed
-            ? "Processed"
-            : sale?.status === "REJECTED"
-              ? "Rejected by buyer"
-              : sale?.acceptedGrams
-                ? "Received by buyer"
-                : sale
-                  ? "Sent to buyer"
-                  : intake
-                    ? "At sorting centre"
-                    : "Collected";
-          const steps = [
-            ["Deposit", d.id, "CONFIRMED", l.grams + " g"],
-            ["Bag", b.id, "OPEN", b.code],
-            ["Pickup", b.id, "PICKED_UP", b.grams + " g"],
-            [
-              "Intake",
-              b.id,
-              "RECEIVED",
-              intake?.receivedGrams +
-                " g · " +
-                intake?.rejectGrams +
-                " g " +
-                tr("rejected"),
-            ],
-            [
-              "Lot",
-              lot?.id,
-              "LISTED",
-              tr(lot?.route || "") + " · " + lot?.grams + " g",
-            ],
-            ["Sale", sale?.id, "DISPATCHED", sale?.sentGrams + " g"],
-            [
-              "Buyer confirmation",
-              sale?.id,
-              sale?.status === "DISPATCHED" ? "" : sale?.status,
-              sale?.acceptedGrams + " g " + tr("accepted"),
-            ],
-            ["Processing", sale?.id, "PROCESSED", tr("Buyer confirmed")],
-          ];
-          return (
-            <article key={l.id}>
-              <small>{tr(status)}</small>
-              <h2>
-                {m.icon} {tr(m.name)}
-              </h2>
-              <ol>
-                {steps.map(([label, key, action, info]) => {
-                  const e = events.find(
-                    (e) => e.entityId === key && e.action === action,
-                  );
-                  return e ? (
-                    <li
-                      key={tr(label!)}
-                      className="border-l-4 border-emerald-600 pl-4 py-2"
-                    >
-                      <strong>{tr(label!)}</strong> · {info}
-                      <p className="text-sm">
-                        {e.createdAt.toLocaleString("en-IN")}
-                      </p>
-                    </li>
-                  ) : null;
-                })}
-              </ol>
-            </article>
+          const portions = sources.length ? sources : [null];
+          return Promise.all(
+            portions.map(async (source) => {
+              const lot =
+                source &&
+                (await db.lot.findUnique({ where: { id: source.lotId } }));
+              const sale =
+                lot && (await db.sale.findUnique({ where: { lotId: lot.id } }));
+              const status =
+                b.status === "SORTED" && !lot
+                  ? "Rejected at sorting centre"
+                  : sale?.processed
+                    ? "Processed"
+                    : sale?.status === "REJECTED"
+                      ? "Rejected by buyer"
+                      : sale?.status === "PARTLY_ACCEPTED"
+                        ? "Partly accepted by buyer"
+                        : sale?.acceptedGrams
+                          ? "Received by buyer"
+                          : sale
+                            ? "Sent to buyer"
+                            : intake
+                              ? "At sorting centre"
+                              : "Collected";
+              const steps = [
+                ["Deposit", d.id, "CONFIRMED", l.grams + " g"],
+                ["Bag", b.id, "OPEN", b.code],
+                ["Pickup", b.id, "PICKED_UP", b.grams + " g"],
+                [
+                  "Intake",
+                  b.id,
+                  "RECEIVED",
+                  intake?.receivedGrams +
+                    " g · " +
+                    intake?.rejectGrams +
+                    " g " +
+                    tr("rejected"),
+                ],
+                [
+                  "Lot",
+                  lot?.id,
+                  "LISTED",
+                  tr(lot?.route || "") + " · " + lot?.grams + " g",
+                ],
+                ["Sale", sale?.id, "DISPATCHED", sale?.sentGrams + " g"],
+                [
+                  "Buyer confirmation",
+                  sale?.id,
+                  sale?.status === "DISPATCHED" ? "" : sale?.status,
+                  sale?.acceptedGrams + " g " + tr("accepted"),
+                ],
+                ["Processing", sale?.id, "PROCESSED", tr("Buyer confirmed")],
+              ];
+              return (
+                <article key={l.id + (lot?.id || "")}>
+                  <small>{tr(status)}</small>
+                  <h2>
+                    {m.icon} {tr(m.name)}
+                  </h2>
+                  {lot && (
+                    <p>
+                      {tr("Lot")} · {lot.grams} g{" "}
+                      {lot.quantity > 0 &&
+                        " · " + lot.quantity + " " + tr("piece")}
+                    </p>
+                  )}
+                  {sale?.receipt && <p>{tr("Receipt recorded")}</p>}
+                  <ol>
+                    {steps.map(([label, key, action, info]) => {
+                      const e = events.find(
+                        (e) => e.entityId === key && e.action === action,
+                      );
+                      return e ? (
+                        <li
+                          key={tr(label!)}
+                          className="border-l-4 border-emerald-600 pl-4 py-2"
+                        >
+                          <strong>{tr(label!)}</strong> · {info}
+                          <p className="text-sm">
+                            {e.createdAt.toLocaleString("en-IN")}
+                          </p>
+                        </li>
+                      ) : null;
+                    })}
+                  </ol>
+                </article>
+              );
+            }),
           );
         }),
       )}

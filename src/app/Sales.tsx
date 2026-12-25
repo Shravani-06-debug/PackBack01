@@ -3,6 +3,39 @@ import Form from "./Form";
 import { db } from "@/lib/db";
 import { price } from "@/lib/prices";
 import type { User } from "@prisma/client";
+async function SaleHistory({ buyer }: { buyer?: string }) {
+  const rows = await db.sale.findMany({
+    where: buyer ? { buyerId: buyer } : {},
+    orderBy: { id: "desc" },
+  });
+  const lots = await db.lot.findMany(),
+    materials = await db.material.findMany(),
+    buyers = await db.user.findMany({ where: { role: "Buyer" } });
+  return (
+    <details>
+      <summary>Sales & receipts ({rows.length})</summary>
+      {!rows.length && "No sales yet."}
+      {rows.map((s) => {
+        const lot = lots.find((l) => l.id === s.lotId),
+          m = materials.find((m) => m.id === lot?.materialId);
+        return (
+          <article key={s.id}>
+            <h3>
+              {m?.icon} {m?.name} ·{" "}
+              {buyers.find((b) => b.id === s.buyerId)?.name}
+            </h3>
+            <p>
+              {s.processed ? "Processed" : s.status.replaceAll("_", " ")} ·{" "}
+              {s.acceptedGrams} / {s.sentGrams} g accepted
+            </p>
+            {s.receipt && <p>Receipt · {s.receipt}</p>}
+            {s.reason && <p>Reason · {s.reason}</p>}
+          </article>
+        );
+      })}
+    </details>
+  );
+}
 export default async function Sales({ user }: { user: User }) {
   const materials = await db.material.findMany();
   function name(id: string) {
@@ -16,6 +49,7 @@ export default async function Sales({ user }: { user: User }) {
     });
     return (
       <>
+        <SaleHistory />
         <h2>Lots ready for sale</h2>
         {!lots.length && "No lots ready."}
         {await Promise.all(
@@ -30,10 +64,7 @@ export default async function Sales({ user }: { user: User }) {
                   {l.grams} g {l.quantity ? l.quantity + " pcs" : ""}
                 </p>
                 {!!held.count && (
-                  <p>
-                    {held.count} reserved · Dispatch whole lot to reserving
-                    buyer only
-                  </p>
+                  <p>{held.count} reserved · Dispatch reserved pieces only</p>
                 )}
                 <Form op="dispatch" id={l.id}>
                   <label>
@@ -92,11 +123,12 @@ export default async function Sales({ user }: { user: User }) {
                 "Reserved by another buyer"
               ) : (
                 <>
-                  <p>
-                    {held.count} reserved by you. Lots ship together to one
-                    buyer.
-                  </p>
-                  {remaining > 0 && (
+                  <p>{held.count} reserved by you.</p>
+                  {held.count > 0 ? (
+                    <Form op="release" id={l.id}>
+                      <button>Release reservation</button>
+                    </Form>
+                  ) : (
                     <Form op="reserve" id={l.id}>
                       <label>
                         Pieces (up to {remaining})
@@ -117,6 +149,7 @@ export default async function Sales({ user }: { user: User }) {
           );
         }),
       )}
+      <SaleHistory buyer={user.id} />
       <h2>Deliveries</h2>
       {!sales.some((s) => s.status === "DISPATCHED") &&
         "No pending deliveries."}
@@ -126,7 +159,8 @@ export default async function Sales({ user }: { user: User }) {
           return (
             <article key={s.id}>
               <h3>
-                {name(l.materialId)} · {l.route} · {s.sentGrams} g
+                {name(l.materialId)} · {l.route} · {s.sentGrams} g{" "}
+                {l.quantity > 0 && " · " + l.quantity + " pieces"}
               </h3>
               {s.status === "DISPATCHED" ? (
                 <Form op="accept" id={s.id}>

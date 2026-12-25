@@ -35,6 +35,14 @@ test("handover through public proof", async ({ page }) => {
   await expect(page.getByAltText("Bag QR label")).toHaveCount(1);
   await submit("Seal bag");
   await expect(page.getByAltText("Bag QR label")).toHaveCount(2);
+  const label = await page
+    .locator("article")
+    .filter({ has: page.getByRole("heading", { name: /PET bottles/ }) })
+    .filter({ has: page.getByAltText("Bag QR label") })
+    .last()
+    .getByAltText("Bag QR label")
+    .first()
+    .getAttribute("src");
   await role("Admin");
   await submit("Assign pickup");
   await role("Driver");
@@ -44,6 +52,14 @@ test("handover through public proof", async ({ page }) => {
     .locator("article")
     .filter({ hasText: "PET bottles" })
     .filter({ hasText: "declared" });
+  await pet
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "bag.png",
+      mimeType: "image/png",
+      buffer: Buffer.from(label!.split(",")[1], "base64"),
+    });
+  await expect(pet.getByText(/Label verified/)).toBeVisible();
   await pet.getByLabel("Received grams").fill("4800");
   await pet.getByRole("button", { name: "Receive bag" }).click();
   await submit("Create lot");

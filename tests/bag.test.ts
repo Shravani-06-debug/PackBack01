@@ -16,7 +16,7 @@ it("caps lot mass and consumes a source once", async () => {
       await act(t, u, f);
       await expect(act(t, u, f)).rejects.toThrow();
       expect(
-        (await t.lotSource.findUniqueOrThrow({ where: { bagId: b.id } })).grams,
+        (await t.lotSource.findFirstOrThrow({ where: { bagId: b.id } })).grams,
       ).toBe(900);
       throw Error("rollback");
     }),

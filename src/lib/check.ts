@@ -1,4 +1,6 @@
 export type Fields = Record<string, string>;
-export function check(ok: unknown): asserts ok {
+export class InputError extends Error {}
+export function check(ok: unknown, message?: string): asserts ok {
+  if (!ok && message) throw new InputError(message);
   if (!ok) throw Error("Invalid operation");
 }

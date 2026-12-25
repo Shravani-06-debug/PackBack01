@@ -80,6 +80,11 @@ export async function transport(t: Tx, u: User, f: Fields) {
     }
     return;
   }
+  if (f.op === "receive")
+    check(
+      f.code?.trim().toUpperCase() === f.id,
+      "Check the bag code against this label.",
+    );
   const b = await t.bag.findUniqueOrThrow({
     where: {
       code: z
@@ -96,7 +101,10 @@ export async function transport(t: Tx, u: User, f: Fields) {
   }
   role("Sorter");
   if (f.op === "receive") {
-    check(b.status === "PICKED_UP");
+    check(
+      b.status === "PICKED_UP" && f.id === b.code,
+      "Check the bag code against this label.",
+    );
     const receivedGrams = positive.parse(f.received),
       rejectGrams = integer.max(receivedGrams).parse(f.reject);
     const intake = await t.intake.create({
@@ -127,6 +135,10 @@ export async function transport(t: Tx, u: User, f: Fields) {
   const quantity =
     route === "reuse" ? positive.max(b.quantity).parse(f.quantity) : 0;
   if (grams) {
+    check(
+      quantity <= grams,
+      "The piece count exceeds the usable weight in grams.",
+    );
     const lot = await t.lot.create({
       data: {
         materialId: b.materialId,

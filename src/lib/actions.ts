@@ -1,5 +1,6 @@
+import { doorAction, updateDoor } from "./door";
 import { pickupWeight } from "./community";
-import { reserve, hold } from "./reserve";
+import { reserve, hold, split } from "./reserve";
 import { review, manage } from "./admin";
 import { Tx } from "./db";
 import { User } from "@prisma/client";
@@ -23,10 +24,11 @@ export function amount(
     );
 }
 import { pack, transport } from "./transport";
-import { check, type Fields } from "./check";
+import { check, InputError, type Fields } from "./check";
 
 export async function act(t: Tx, u: User, f: Fields) {
-  const role = (r: string) => check(u.active && u.role === r);
+  check(u.active);
+  const role = (r: string) => check(u.role === r);
   if (f.op === "price") {
     role("Admin");
     const material = await t.material.findUniqueOrThrow({
@@ -36,8 +38,8 @@ export async function act(t: Tx, u: User, f: Fields) {
       materialId: material.id,
       buyRate: integer.parse(f.buy),
       expectedSellRate: integer.parse(f.sell),
-      validFrom: z.coerce.date().parse(f.date),
-      sponsor: material.stream === "sponsored" ? 1500 : 0,
+      validFrom: new Date(z.iso.date().parse(f.date) + "T00:00:00+05:30"),
+      sponsor: material.stream === "sponsored" ? integer.parse(f.sponsor) : 0,
     };
     await t.price.create({ data });
     await log(t, u.id, "Material", material.id, "PRICE", data);
@@ -46,15 +48,25 @@ export async function act(t: Tx, u: User, f: Fields) {
   if (f.op === "find") {
     role("Attendant");
     check(u.pointId);
+    if (await t.deposit.findUnique({ where: { id: z.uuid().parse(f.key) } }))
+      return;
     const phone = z
       .string()
       .regex(/^\d{10}$/)
       .parse(f.phone);
     let resident = await t.user.findUnique({ where: { phone } });
+    if (!resident && (!f.name || f.name.trim().length < 2))
+      throw new InputError(
+        "New phone number. Enter the resident name to register.",
+      );
     if (!resident)
       resident = await t.user.create({
         data: {
           name: z.string().trim().min(2).max(60).parse(f.name),
+          societyId: f.society
+            ? (await t.society.findUniqueOrThrow({ where: { id: f.society } }))
+                .id
+            : null,
           phone,
           role: "Resident",
         },
@@ -80,7 +92,7 @@ export async function act(t: Tx, u: User, f: Fields) {
     await log(t, u.id, "Deposit", d.id, d.status);
     return;
   }
-  if (["line", "send", "confirm", "cancel"].includes(f.op)) {
+  if (["removeLine", "line", "send", "confirm", "cancel"].includes(f.op)) {
     const d = await t.deposit.findUniqueOrThrow({ where: { id: f.id } });
     const owner =
       u.id === d.attendantId &&
@@ -95,6 +107,8 @@ export async function act(t: Tx, u: User, f: Fields) {
         data: { status },
       });
       await log(t, u.id, "Deposit", d.id, status);
+      if (status !== "AWAITING_OTP")
+        await updateDoor(t, u.id, d.id, status === "CONFIRMED");
     };
     if (f.op === "cancel") {
       check(
@@ -105,7 +119,7 @@ export async function act(t: Tx, u: User, f: Fields) {
     }
     if (f.op === "confirm") {
       check(recipient && d.status === "AWAITING_OTP");
-      z.literal("123456").parse(f.otp);
+      check(f.otp === "123456", "Incorrect demo OTP. Enter 123456.");
       await transition("CONFIRMED");
       const lines = await t.depositLine.findMany({
         where: { depositId: d.id },
@@ -123,13 +137,23 @@ export async function act(t: Tx, u: User, f: Fields) {
       return;
     }
     check(owner && d.status === "DRAFT");
+    if (f.op === "removeLine") {
+      const line = await t.depositLine.delete({
+        where: { id: z.string().min(1).parse(f.line), depositId: d.id },
+      });
+      await log(t, u.id, "Deposit", d.id, "REMOVED", line);
+      return;
+    }
     if (f.op === "send") {
       check(await t.depositLine.count({ where: { depositId: d.id } }));
       return transition("AWAITING_OTP");
     }
     const m = await t.material.findUniqueOrThrow({ where: { id: f.material } });
-    const p = await price(t, m.id);
-    check(m.stream !== "sponsored" || p.sponsor > 0);
+    const p = await price(t, m.id, d.createdAt);
+    check(
+      m.stream !== "sponsored" || p.sponsor > 0,
+      "No active sponsor for this material.",
+    );
     const grade = z.enum(["A", "B", "Reject"]).parse(f.grade);
     const grams = positive.parse(f.grams),
       quantity = m.unit === "piece" ? positive.parse(f.quantity) : 0;
@@ -150,7 +174,12 @@ export async function act(t: Tx, u: User, f: Fields) {
         amountPaise,
       },
     });
-    await log(t, u.id, "Deposit", d.id, "LINE", line);
+    await log(t, u.id, "Deposit", d.id, "LINE", {
+      ...line,
+      sponsorPaise:
+        grade === "Reject" ? 0 : Math.round((p.sponsor * grams) / 1000),
+    });
+    if (f.submit === "send") await transition("AWAITING_OTP");
     return;
   }
   if (f.op === "withdraw") {
@@ -163,7 +192,7 @@ export async function act(t: Tx, u: User, f: Fields) {
           _sum: { amountPaise: true },
         })
       )._sum.amountPaise ?? 0;
-    check(balance >= amountPaise);
+    check(balance >= amountPaise, "Insufficient wallet balance.");
     const row = await t.ledgerEntry.create({
       data: {
         userId: u.id,
@@ -175,6 +204,7 @@ export async function act(t: Tx, u: User, f: Fields) {
     await log(t, u.id, "Ledger", row.id, "WITHDRAW", { amountPaise });
     return;
   }
+  if (f.op.startsWith("door") && f.op !== "door") return doorAction(t, u, f);
   if (f.op === "door") {
     role("Resident");
     const id = z.uuid().parse(f.key);
@@ -185,20 +215,34 @@ export async function act(t: Tx, u: User, f: Fields) {
     });
     return;
   }
+  if (f.op === "release") {
+    role("Buyer");
+    const held = await hold(t, f.id);
+    check(held.buyer === u.id);
+    await t.lot.findFirstOrThrow({ where: { id: f.id, status: "LISTED" } });
+    await log(t, u.id, "Lot", f.id, "RELEASED");
+    return;
+  }
   if (f.op === "reserve") {
     role("Buyer");
     return reserve(t, f.id, u.id, f.quantity);
   }
   if (f.op === "dispatch") {
     role("Admin");
+    const held = await hold(t, f.id);
+    if (held.count) await split(t, f.id, held.count, u.id);
     const lot = await t.lot.update({
       where: { id: f.id, status: "LISTED" },
       data: { status: "SOLD" },
     });
     const buyer = await t.user.findFirstOrThrow({
-      where: { id: f.buyer, role: "Buyer", active: true },
+      where: {
+        id: z.string().min(1).parse(f.buyer),
+        role: "Buyer",
+        active: true,
+      },
     });
-    const held = await hold(t, lot.id);
+
     check(!held.buyer || held.buyer === buyer.id);
     const sale = await t.sale.create({
       data: {
@@ -216,7 +260,7 @@ export async function act(t: Tx, u: User, f: Fields) {
   if (f.op === "accept" || f.op === "process") {
     role("Buyer");
     const sale = await t.sale.findFirstOrThrow({
-      where: { id: f.id, buyerId: u.id },
+      where: { id: z.string().min(1).parse(f.id), buyerId: u.id },
     });
     if (f.op === "process") {
       check(sale.acceptedGrams > 0 && !sale.processed);
@@ -232,6 +276,10 @@ export async function act(t: Tx, u: User, f: Fields) {
         : acceptedGrams === sale.sentGrams
           ? "ACCEPTED"
           : "PARTLY_ACCEPTED";
+    check(
+      status === "ACCEPTED" || f.reason?.trim(),
+      "Enter a reason for a reduced or rejected delivery.",
+    );
     const reason = z
       .string()
       .trim()
@@ -247,6 +295,7 @@ export async function act(t: Tx, u: User, f: Fields) {
     await log(t, u.id, "Sale", f.id, status, data);
     return;
   }
-  if (["point", "user", "review"].includes(f.op)) return manage(t, u, f);
+  if (["addPoint", "addUser", "point", "user", "review"].includes(f.op))
+    return manage(t, u, f);
   return transport(t, u, f);
 }

@@ -117,10 +117,11 @@ model Lot {
 }
 
 model LotSource {
-  id    String @id @default(cuid())
+  id String @id @default(cuid())
   lotId String @default("")
-  bagId String @unique
-  grams Int    @default(0)
+  bagId String
+  grams Int @default(0)
+  @@unique([bagId, lotId])
 }
 
 model Sale {

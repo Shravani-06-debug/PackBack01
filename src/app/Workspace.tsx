@@ -1,3 +1,4 @@
+import { db } from "@/lib/db";
 import { translate } from "@/lib/i18n";
 import Deposits from "./Deposits";
 import Wallet from "./Wallet";
@@ -20,8 +21,13 @@ export async function Workspace({ user }: { user: User }) {
     <section>
       <h2>
         {user.pointId
-          ? "Collection point · " + user.pointId
-          : user.societyId || "Workspace"}
+          ? "Collection point · " +
+            (
+              await db.collectionPoint.findUniqueOrThrow({
+                where: { id: user.pointId },
+              })
+            ).partnerName
+          : user.societyId || tr("Workspace")}
       </h2>
       <p>{tr(tasks[user.role as keyof typeof tasks])}</p>
       {user.role === "Admin" && <Admin />}
@@ -33,8 +39,8 @@ export async function Workspace({ user }: { user: User }) {
         <Transport user={user} />
       )}
       {["Admin", "Buyer"].includes(user.role) && <Sales user={user} />}
-      {["Admin", "Resident"].includes(user.role) && (
-        <Community resident={user.role === "Resident" ? user.id : undefined} />
+      {["Admin", "Resident", "Driver", "Attendant"].includes(user.role) && (
+        <Community user={user} />
       )}
     </section>
   );

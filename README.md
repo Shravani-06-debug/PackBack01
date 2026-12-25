@@ -31,6 +31,14 @@ See [DEMO.md](DEMO.md) for exact clicks and [DECISIONS.md](DECISIONS.md) for cal
 
 The client and server example files mirror the supplied settings list. Only server/.env is read at runtime. The local application uses DATABASE_URL, JWT_SECRET, DEMO_MODE and APP_URL. OTP is fixed in the demo. MongoDB, email, AI, standalone ports and other compatibility fields are unused. Local proof QR links work on the host machine.
 
+## Additional workflows
+
+- Use **Demo account** to select a specific resident, buyer or staff member. Admin can add points and accounts under **Manage points and users**. Demo OTP is shared by all accounts.
+- For doorstep pickup, request over 10,000 g as a resident. In Admin expand **Doorstep pickup requests** and assign a driver and drop-off point. Driver selects **Collect from household** then **Deliver to point**. At that point the attendant clicks **Start weighing**. Confirm as the requesting resident. Estimates never create wallet credit.
+- For a bag label, use the sorter’s QR image field or enter the printed code. Reweigh and enter rejects. Fully rejected bags close without a sale lot.
+- A buyer can reserve some or all reusable pieces, or release a reservation before dispatch. Remaining pieces are listed separately. **Sales & receipts** shows acceptance details to the admin and relevant buyer. Public proof omits private receipt text.
+- Admin sets sponsored intake to zero by setting the sponsor fee to zero. The rates page shows effective and scheduled prices. Rates use Indian calendar dates.
+
 ## Architecture and limits
 
 Next App Router renders role-specific pages. Forms post to a same-origin endpoint. The server validates inputs with Zod and resolves the actor from a signed HTTP-only cookie. Prisma uses local SQLite. Event hashes link each record to the preceding one. This detects changes against retained history but does not protect against a full rewrite by someone with database access.

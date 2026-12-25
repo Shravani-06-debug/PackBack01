@@ -70,6 +70,51 @@ export async function review(t: Tx, d: Deposit, lines: DepositLine[]) {
 export async function manage(t: Tx, u: User, f: Record<string, string>) {
   if (u.role !== "Admin" || !u.active) throw Error();
   const name = z.string().trim().min(2).max(70);
+  if (f.op === "addPoint") {
+    const point = await t.collectionPoint.create({
+      data: {
+        partnerName: name.parse(f.name),
+        capacityGrams: positive.parse(f.capacity),
+      },
+    });
+    await log(t, u.id, "CollectionPoint", point.id, "CREATED", point);
+    return;
+  }
+  if (f.op === "addUser") {
+    const role = z
+      .enum(["Resident", "Attendant", "Buyer", "Driver", "Sorter"])
+      .parse(f.role);
+    const pointId =
+      role === "Attendant"
+        ? (
+            await t.collectionPoint.findUniqueOrThrow({
+              where: { id: f.point },
+            })
+          ).id
+        : null;
+    const societyId =
+      role === "Resident" && f.society
+        ? (await t.society.findUniqueOrThrow({ where: { id: f.society } })).id
+        : null;
+    const user = await t.user.create({
+      data: {
+        name: name.parse(f.name),
+        phone: z
+          .string()
+          .regex(/^\d{10}$/)
+          .parse(f.phone),
+        pointId,
+        societyId,
+        role,
+      },
+    });
+    await log(t, u.id, "User", user.id, "CREATED", {
+      role,
+      pointId,
+      societyId,
+    });
+    return;
+  }
   if (f.op === "point")
     await t.collectionPoint.update({
       where: { id: f.id },
@@ -88,7 +133,10 @@ export async function manage(t: Tx, u: User, f: Record<string, string>) {
       where: { id: f.id, status: "OPEN" },
       data: {
         status: "REVIEWED",
-        note: z.string().trim().min(1).parse(f.note),
+        note:
+          (await t.flag.findUniqueOrThrow({ where: { id: f.id } })).note +
+          " · " +
+          z.string().trim().min(1).parse(f.note),
       },
     });
   else throw Error();

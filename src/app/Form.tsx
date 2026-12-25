@@ -1,7 +1,7 @@
 "use client";
 import hi from "@/lib/hi.json";
 import mr from "@/lib/mr.json";
-import { useState, ReactNode } from "react";
+import { useState, useTransition, ReactNode } from "react";
 import { useRouter } from "next/navigation";
 export default function Form({
   op,
@@ -14,6 +14,7 @@ export default function Form({
 }) {
   const [msg, set] = useState(""),
     router = useRouter();
+  const [pending, start] = useTransition();
   return (
     <form
       data-action={op}
@@ -34,15 +35,30 @@ export default function Form({
           const result = await r.json();
           if (!r.ok) return set(result.error);
           el.reset();
-          set("");
-          router.refresh();
+          set(
+            [
+              "point",
+              "price",
+              "addPoint",
+              "addUser",
+              "reset",
+              "withdraw",
+              "door",
+            ].includes(op)
+              ? "Saved"
+              : "",
+          );
+          start(() => router.refresh());
         } catch {
           set("No connection, not saved");
         }
       }}
     >
-      <fieldset disabled={msg === "Saving…"}>{children}</fieldset>
-      <output aria-live="polite">
+      <fieldset disabled={pending || msg === "Saving…"}>{children}</fieldset>
+      <output
+        className={msg === "Saved" ? "text-emerald-800" : ""}
+        aria-live="polite"
+      >
         {msg &&
           ((
             (document.cookie.includes("language=hi")

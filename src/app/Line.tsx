@@ -7,7 +7,7 @@ export default function Line({
   id,
   nonce,
 }: {
-  items: Material[];
+  items: (Material & { rate: string; enabled: boolean })[];
   id: string;
   nonce: string;
 }) {
@@ -21,12 +21,16 @@ export default function Line({
         Material
         <select name="material" onChange={(e) => set(e.target.value)}>
           {items.map((m) => (
-            <option key={m.id} value={m.id}>
+            <option key={m.id} value={m.id} disabled={!m.enabled}>
               {m.icon} {m.name}
             </option>
           ))}
         </select>
       </label>
+      <p>
+        {items.find((m) => m.id === material)?.rate} · A 100% / B 70% / Reject
+        0%
+      </p>
       <label>
         Grade
         <select name="grade" onChange={(e) => change(e.target.value)}>
@@ -50,7 +54,13 @@ export default function Line({
       {items.find((m) => m.id === material)?.unit === "piece" && (
         <label>
           Pieces
-          <input type="number" min="1" name="quantity" required />
+          <input
+            type="number"
+            min="1"
+            defaultValue={1}
+            name="quantity"
+            required
+          />
         </label>
       )}
       {grade === "Reject" && (
@@ -60,6 +70,9 @@ export default function Line({
         </label>
       )}
       <button>Add line</button>
+      <button name="submit" value="send">
+        Add & send OTP
+      </button>
     </Form>
   );
 }

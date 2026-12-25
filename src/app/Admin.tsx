@@ -17,6 +17,19 @@ export default async function Admin() {
     (s, l) => s + (l.grade === "Reject" ? 0 : l.grams),
     0,
   );
+  const sponsor = (
+    await db.event.findMany({
+      where: { entityType: "Deposit", action: "LINE", entityId: { in: ids } },
+    })
+  ).reduce((sum, e) => {
+    const data = JSON.parse(e.data);
+    return (
+      sum +
+      (data.sponsorPaise && lines.some((l) => l.id === data.id)
+        ? data.sponsorPaise
+        : 0)
+    );
+  }, 0);
   const accepted = sales.reduce((s, l) => s + l.acceptedGrams, 0);
   const rejects =
     lines.reduce((s, l) => s + (l.grade === "Reject" ? l.grams : 0), 0) +
@@ -68,6 +81,7 @@ export default async function Admin() {
               1000 +
             " kg",
           Sales: money(revenue),
+          "Sponsor fees": money(sponsor),
           Diversion: (grams ? (100 * accepted) / grams : 0).toFixed(1) + "%",
           Rejects: rejects / 1000 + " kg",
         }).map(([k, v]) => (
@@ -93,9 +107,75 @@ export default async function Admin() {
           </Form>
         </article>
       ))}
+      <details>
+        <summary>Reviewed flags</summary>
+        {(await db.flag.findMany({ where: { status: "REVIEWED" } })).map(
+          (f) => (
+            <p key={f.id}>
+              {f.type} · {f.note}
+            </p>
+          ),
+        )}
+      </details>
       <Simulator initial={defaults} result={economics(defaults)} />
       <details>
         <summary>Manage points and users</summary>
+        <h3>New collection point</h3>
+        <Form op="addPoint">
+          <label>
+            Partner name
+            <input name="name" required minLength={2} />
+          </label>
+          <label>
+            Capacity (g)
+            <input type="number" name="capacity" min="1" required />
+          </label>
+          <button>Add point</button>
+        </Form>
+        <h3>New account</h3>
+        <Form op="addUser">
+          <label>
+            Full name
+            <input name="name" minLength={2} required />
+          </label>
+          <label>
+            Account phone
+            <input required pattern="[0-9]{10}" name="phone" />
+          </label>
+          <label>
+            Role
+            <select name="role">
+              {["Resident", "Attendant", "Driver", "Sorter", "Buyer"].map(
+                (r) => (
+                  <option key={r}>{r}</option>
+                ),
+              )}
+            </select>
+          </label>
+          <label>
+            Attendant point
+            <select name="point">
+              {(await db.collectionPoint.findMany()).map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.partnerName}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Resident society
+            <select name="society">
+              <option value="">None</option>
+              {(await db.society.findMany()).map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button>Add user</button>
+        </Form>
+        <h3>Existing points and accounts</h3>
         {(await db.collectionPoint.findMany()).map((p) => (
           <Form key={p.id} op="point" id={p.id}>
             <label>

@@ -45,6 +45,24 @@ export default async function Home() {
               </button>
             ))}
           </Form>
+          <Form key={user?.id} op="account">
+            <label>
+              {tr("Demo account")}
+              <select name="account" defaultValue={user?.id}>
+                {(
+                  await db.user.findMany({
+                    where: { active: true },
+                    orderBy: { phone: "asc" },
+                  })
+                ).map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {tr(u.role)} · {u.name} · …{u.phone.slice(-4)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button>{tr("Switch account")}</button>
+          </Form>
         </details>
       ) : (
         <p>Demo login disabled</p>
@@ -87,10 +105,34 @@ export default async function Home() {
                     {money(p.buyRate)} / {tr(m.unit)}
                   </strong>
                   <p>{tr(m.acceptanceRules)}</p>
-                  {!!p.sponsor && <p>{tr("Sponsor covers ₹15/kg")}</p>}
+                  {m.stream === "sponsored" && (
+                    <p>
+                      {p.sponsor
+                        ? tr("Sponsor fee") +
+                          " · " +
+                          money(p.sponsor) +
+                          " / " +
+                          tr("kg")
+                        : tr("Currently unavailable")}
+                    </p>
+                  )}
                   {user?.role === "Admin" && (
                     <details>
                       <summary>New price</summary>
+                      {(
+                        await db.price.findMany({
+                          where: { materialId: m.id },
+                          orderBy: { validFrom: "desc" },
+                        })
+                      ).map((row) => (
+                        <p key={row.id}>
+                          {row.validFrom.toLocaleDateString("en-IN", {
+                            timeZone: "Asia/Kolkata",
+                          })}{" "}
+                          · {money(row.buyRate)} / {money(row.expectedSellRate)}{" "}
+                          {row.validFrom > new Date() ? "(scheduled)" : ""}
+                        </p>
+                      ))}
                       <Form op="price" id={m.id}>
                         <label>
                           Pay (paise)
@@ -114,6 +156,18 @@ export default async function Home() {
                           Start date
                           <input required type="date" name="date" />
                         </label>
+                        {m.stream === "sponsored" && (
+                          <label>
+                            Sponsor paise/kg (0 pauses intake)
+                            <input
+                              type="number"
+                              required
+                              min="0"
+                              name="sponsor"
+                              defaultValue={p.sponsor}
+                            />
+                          </label>
+                        )}
                         <button>Add price</button>
                       </Form>
                     </details>
