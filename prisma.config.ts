@@ -1,2 +1,5 @@
-import {defineConfig} from 'prisma/config'
-export default defineConfig({schema:'prisma/schema.prisma',datasource:{url:'file:./packback.db'}})
+import { defineConfig } from "prisma/config";
+export default defineConfig({
+  schema: "prisma/schema.prisma",
+  datasource: { url: "file:./packback.db" },
+});

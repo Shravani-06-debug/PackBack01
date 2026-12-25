@@ -1,1 +1,3 @@
-export default function Loading(){return <p>Loading records…</p>}
+export default function Loading() {
+  return <p>Loading records…</p>;
+}
