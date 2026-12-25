@@ -39,6 +39,8 @@ if(f.op==='cancel'){check((recipient&&d.status==='AWAITING_OTP')||(owner&&['DRAF
 if(f.op==='confirm'){
 check(recipient&&d.status==='AWAITING_OTP');z.literal('123456').parse(f.otp)
 await transition('CONFIRMED')
+const lines=await t.depositLine.findMany({where:{depositId:d.id}})
+await t.ledgerEntry.create({data:{userId:u.id,referenceId:d.id,type:'Deposit',amountPaise:lines.reduce((s,l)=>s+l.amountPaise,0)}})
 return
 }
 check(owner&&d.status==='DRAFT')
@@ -53,6 +55,15 @@ const rateSnapshot=p.buyRate,amountPaise=amount(grams,quantity,grade,rateSnapsho
 const line=await t.depositLine.create({data:{id:z.uuid().parse(f.key),depositId:d.id,grams,quantity,reason,grade,materialId:m.id,rateSnapshot,amountPaise}})
 await log(t,u.id,'Deposit',d.id,'LINE',line);return
 }
+if(f.op==='withdraw'){
+role('Resident')
+const amountPaise=positive.min(50).parse(f.rupees)*100
+const balance=(await t.ledgerEntry.aggregate({where:{userId:u.id},_sum:{amountPaise:true}}))._sum.amountPaise??0
+check(balance>=amountPaise)
+const row=await t.ledgerEntry.create({data:{userId:u.id,referenceId:z.uuid().parse(f.key),type:'UPI · Simulated',amountPaise:-amountPaise}})
+await log(t,u.id,'Ledger',row.id,'WITHDRAW',{amountPaise});return
+}
 throw Error()
 }
+
 
