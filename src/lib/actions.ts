@@ -7,6 +7,7 @@ export function amount(g:number,q:number,grade:'A'|'B'|'Reject',rate:number){
 positive.parse(g)
 return integer.max(2147483647).parse(Math.round((q||g/1000)*rate*({A:100,B:70,Reject:0}[grade])/100))
 }
+import {pack,transport} from './transport'
 export type Fields=Record<string,string>
 export function check(ok:unknown):asserts ok{if(!ok)throw Error('Invalid operation')}
 export async function act(t:Tx,u:User,f:Fields){
@@ -40,6 +41,7 @@ if(f.op==='confirm'){
 check(recipient&&d.status==='AWAITING_OTP');z.literal('123456').parse(f.otp)
 await transition('CONFIRMED')
 const lines=await t.depositLine.findMany({where:{depositId:d.id}})
+await pack(t,d,lines)
 await t.ledgerEntry.create({data:{userId:u.id,referenceId:d.id,type:'Deposit',amountPaise:lines.reduce((s,l)=>s+l.amountPaise,0)}})
 return
 }
@@ -63,7 +65,8 @@ check(balance>=amountPaise)
 const row=await t.ledgerEntry.create({data:{userId:u.id,referenceId:z.uuid().parse(f.key),type:'UPI · Simulated',amountPaise:-amountPaise}})
 await log(t,u.id,'Ledger',row.id,'WITHDRAW',{amountPaise});return
 }
-throw Error()
+return transport(t,u,f)
 }
+
 
 

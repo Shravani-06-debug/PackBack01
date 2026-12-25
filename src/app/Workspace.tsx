@@ -1,5 +1,6 @@
 import Deposits from './Deposits'
 import Wallet from './Wallet'
+import Transport from './Transport'
 import type {User} from '@prisma/client'
 const tasks={
  Resident:'Confirm handovers and follow your material.',
@@ -12,5 +13,6 @@ const tasks={
 export function Workspace({user}:{user:User}){
 return <section><h2>{user.pointId?'Collection point · '+user.pointId:user.societyId||'Workspace'}</h2><p>{tasks[user.role as keyof typeof tasks]}</p>{["Resident","Attendant"].includes(user.role)&&<Deposits user={user}/>}</section>
 }
+
 
 

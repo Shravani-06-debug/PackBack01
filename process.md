@@ -19,7 +19,7 @@
 - [x] 2. Materials and pricing
 - [x] 3. Deposit, weighing and confirmation
 - [x] 4. Wallet and payouts
-- [ ] 5. Bags, pickup and sorting centre
+- [x] 5. Bags, pickup and sorting centre
 - [ ] 6. Buyer sales and Proof of Recovery
 - [ ] 7. Admin dashboard, fraud flags and unit economics
 - [ ] 8. Reuse marketplace
