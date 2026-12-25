@@ -1,0 +1,12 @@
+import type {User} from '@prisma/client'
+const tasks={
+ Resident:'Confirm handovers and follow your material.',
+ Attendant:'Record deposits and prepare bags for collection.',
+ Driver:'Collect sealed bags from your assigned stops.',
+ Sorter:'Check incoming weights and prepare lots.',
+ Buyer:'Check deliveries and confirm accepted material.',
+ Admin:'Manage collection points and monitor recovery.'
+}
+export function Workspace({user}:{user:User}){
+return <section><h2>{user.pointId?'Collection point · '+user.pointId:user.societyId||'Workspace'}</h2><p>{tasks[user.role as keyof typeof tasks]}</p></section>
+}

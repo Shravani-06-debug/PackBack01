@@ -1,0 +1,23 @@
+import {cookies} from 'next/headers'
+import {z} from 'zod'
+import {db,demo} from '@/lib/db'
+import {current,token} from '@/lib/session'
+import {roles} from '@/lib/seed'
+export async function POST(req:Request){
+try{
+if(!demo()||new URL(req.headers.get('origin')||'').host!==req.headers.get('host'))throw Error()
+const f=z.record(z.string().max(60),z.string().max(500)).parse(Object.fromEntries(await req.formData()))
+const jar=await cookies()
+if(f.op==='logout')jar.delete('pb')
+else if(f.op==='login'||f.op==='switch'){
+const where=f.op==='login'?{phone:z.string().regex(/^\d{10}$/).parse(f.phone),otp:z.literal('123456').parse(f.otp)}:{role:z.enum(roles).parse(f.role)}
+const user=await db.user.findFirstOrThrow({where:{...('phone'in where?{phone:where.phone}:where),active:true},orderBy:{phone:'asc'}})
+jar.set('pb',token(user.id),{httpOnly:true,sameSite:'strict',path:'/'})
+}else{
+const user=await current()
+if(!user)throw Error()
+throw Error()
+}
+return Response.json({})
+}catch{return Response.json({error:'Check your details and permissions, then try again.'},{status:400})}
+}

@@ -1,0 +1,158 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Society {
+  id   String @id @default(cuid())
+  name String @default("")
+}
+
+model CollectionPoint {
+  id            String @id @default(cuid())
+  partnerName   String @default("")
+  capacityGrams Int    @default(0)
+}
+
+model User {
+  id        String  @id @default(cuid())
+  name      String  @default("")
+  phone     String  @unique
+  role      String  @default("")
+  societyId String?
+  pointId   String?
+  active    Boolean @default(true)
+}
+
+model Material {
+  id              String @id @default(cuid())
+  name            String @default("")
+  unit            String @default("")
+  stream          String @default("")
+  acceptanceRules String @default("")
+  icon            String @default("")
+}
+
+model Price {
+  id               String   @id @default(cuid())
+  materialId       String   @default("")
+  buyRate          Int      @default(0)
+  expectedSellRate Int      @default(0)
+  validFrom        DateTime @default(now())
+  sponsor          Int      @default(0)
+}
+
+model Deposit {
+  id          String   @id @default(cuid())
+  residentId  String   @default("")
+  pointId     String   @default("")
+  attendantId String   @default("")
+  status      String   @default("")
+  createdAt   DateTime @default(now())
+}
+
+model DepositLine {
+  id           String @id @default(cuid())
+  depositId    String @default("")
+  materialId   String @default("")
+  grams        Int    @default(0)
+  quantity     Int    @default(0)
+  grade        String @default("")
+  rateSnapshot Int    @default(0)
+  amountPaise  Int    @default(0)
+  reason       String @default("")
+}
+
+model LedgerEntry {
+  id          String   @id @default(cuid())
+  userId      String   @default("")
+  type        String   @default("")
+  amountPaise Int      @default(0)
+  referenceId String   @unique
+  createdAt   DateTime @default(now())
+}
+
+model Bag {
+  id         String  @id @default(cuid())
+  code       String  @unique
+  pointId    String  @default("")
+  materialId String  @default("")
+  grams      Int     @default(0)
+  quantity   Int     @default(0)
+  status     String  @default("")
+  pickupId   String?
+}
+
+model DepositBag {
+  id     String @id @default(cuid())
+  lineId String @unique
+  bagId  String @default("")
+}
+
+model Pickup {
+  id        String   @id @default(cuid())
+  driverId  String   @default("")
+  pointId   String   @default("")
+  status    String   @default("")
+  createdAt DateTime @default(now())
+}
+
+model Intake {
+  id            String @id @default(cuid())
+  bagId         String @unique
+  receivedGrams Int    @default(0)
+  rejectGrams   Int    @default(0)
+}
+
+model Lot {
+  id         String @id @default(cuid())
+  materialId String @default("")
+  grams      Int    @default(0)
+  quantity   Int    @default(0)
+  route      String @default("")
+  status     String @default("")
+}
+
+model LotSource {
+  id    String @id @default(cuid())
+  lotId String @default("")
+  bagId String @unique
+  grams Int    @default(0)
+}
+
+model Sale {
+  id            String  @id @default(cuid())
+  lotId         String  @unique
+  buyerId       String  @default("")
+  sentGrams     Int     @default(0)
+  acceptedGrams Int     @default(0)
+  ratePaise     Int     @default(0)
+  status        String  @default("")
+  reason        String  @default("")
+  receipt       String  @default("")
+  processed     Boolean @default(false)
+}
+
+model Flag {
+  id          String @id @default(cuid())
+  type        String @default("")
+  severity    String @default("")
+  referenceId String @default("")
+  status      String @default("")
+  note        String @default("")
+}
+
+model Event {
+  id         Int      @id @default(autoincrement())
+  entityType String   @default("")
+  entityId   String   @default("")
+  action     String   @default("")
+  actorId    String   @default("")
+  data       String   @default("")
+  createdAt  DateTime @default(now())
+  prevHash   String   @default("")
+  hash       String   @default("")
+}
