@@ -3,6 +3,10 @@ import {User} from '@prisma/client'
 import {integer,positive,price} from './prices'
 import {z} from 'zod'
 import {log} from './log'
+export function amount(g:number,q:number,grade:'A'|'B'|'Reject',rate:number){
+positive.parse(g)
+return integer.max(2147483647).parse(Math.round((q||g/1000)*rate*({A:100,B:70,Reject:0}[grade])/100))
+}
 export type Fields=Record<string,string>
 export function check(ok:unknown):asserts ok{if(!ok)throw Error('Invalid operation')}
 export async function act(t:Tx,u:User,f:Fields){
@@ -13,5 +17,42 @@ const material=await t.material.findUniqueOrThrow({where:{id:f.id}})
 const data={materialId:material.id,buyRate:integer.parse(f.buy),expectedSellRate:integer.parse(f.sell),validFrom:z.coerce.date().parse(f.date),sponsor:material.stream==='sponsored'?1500:0}
 await t.price.create({data});await log(t,u.id,'Material',material.id,'PRICE',data);return
 }
+if(f.op==='find'){
+role('Attendant');check(u.pointId)
+const phone=z.string().regex(/^\d{10}$/).parse(f.phone)
+let resident=await t.user.findUnique({where:{phone}})
+if(!resident)resident=await t.user.create({data:{name:z.string().trim().min(2).max(60).parse(f.name),phone,role:'Resident'}})
+check(resident.active&&(resident.role==='Resident'||resident.id===u.id))
+if(await t.deposit.findFirst({where:{attendantId:u.id,status:'DRAFT'}}))return
+const d=await t.deposit.create({data:{id:z.uuid().parse(f.key),residentId:resident.id,attendantId:u.id,pointId:u.pointId,status:'DRAFT'}})
+await log(t,u.id,'Deposit',d.id,d.status);return
+}
+if(['line','send','confirm','cancel'].includes(f.op)){
+const d=await t.deposit.findUniqueOrThrow({where:{id:f.id}})
+const owner=u.id===d.attendantId&&u.pointId===d.pointId&&u.role==='Attendant'
+const recipient=u.id===d.residentId
+const transition=async(status:'CONFIRMED'|'CANCELLED'|'AWAITING_OTP')=>{
+await t.deposit.update({where:{id:d.id,status:d.status},data:{status}})
+await log(t,u.id,'Deposit',d.id,status)
+}
+if(f.op==='cancel'){check((recipient&&d.status==='AWAITING_OTP')||(owner&&['DRAFT','AWAITING_OTP'].includes(d.status)));return transition('CANCELLED')}
+if(f.op==='confirm'){
+check(recipient&&d.status==='AWAITING_OTP');z.literal('123456').parse(f.otp)
+await transition('CONFIRMED')
+return
+}
+check(owner&&d.status==='DRAFT')
+if(f.op==='send'){check(await t.depositLine.count({where:{depositId:d.id}}));return transition('AWAITING_OTP')}
+const m=await t.material.findUniqueOrThrow({where:{id:f.material}})
+const p=await price(t,m.id)
+check(m.stream!=='sponsored'||p.sponsor>0)
+const grade=z.enum(['A','B','Reject']).parse(f.grade)
+const grams=positive.parse(f.grams),quantity=m.unit==='piece'?positive.parse(f.quantity):0
+const reason=grade==='Reject'?z.string().trim().min(1).parse(f.reason):''
+const rateSnapshot=p.buyRate,amountPaise=amount(grams,quantity,grade,rateSnapshot)
+const line=await t.depositLine.create({data:{id:z.uuid().parse(f.key),depositId:d.id,grams,quantity,reason,grade,materialId:m.id,rateSnapshot,amountPaise}})
+await log(t,u.id,'Deposit',d.id,'LINE',line);return
+}
 throw Error()
 }
+

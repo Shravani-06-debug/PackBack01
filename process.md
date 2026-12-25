@@ -17,7 +17,7 @@
 ### PROGRESS
 - [x] 1. Foundation, data and login
 - [x] 2. Materials and pricing
-- [ ] 3. Deposit, weighing and confirmation
+- [x] 3. Deposit, weighing and confirmation
 - [ ] 4. Wallet and payouts
 - [ ] 5. Bags, pickup and sorting centre
 - [ ] 6. Buyer sales and Proof of Recovery
