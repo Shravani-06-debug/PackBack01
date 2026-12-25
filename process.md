@@ -21,7 +21,7 @@
 - [x] 4. Wallet and payouts
 - [x] 5. Bags, pickup and sorting centre
 - [x] 6. Buyer sales and Proof of Recovery
-- [ ] 7. Admin dashboard, fraud flags and unit economics
+- [x] 7. Admin dashboard, fraud flags and unit economics
 - [ ] 8. Reuse marketplace
 - [ ] 9. Doorstep pickup requests and society leaderboard
 - [ ] 10. Hindi and Marathi for resident screens

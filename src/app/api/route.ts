@@ -3,7 +3,8 @@ import {cookies} from 'next/headers'
 import {z} from 'zod'
 import {db,demo} from '@/lib/db'
 import {current,token} from '@/lib/session'
-import {roles} from '@/lib/seed'
+import {economics} from '@/lib/admin'
+import {roles,seed} from '@/lib/seed'
 export async function POST(req:Request){
 try{
 if(!demo()||new URL(req.headers.get('origin')||'').host!==req.headers.get('host'))throw Error()
@@ -17,9 +18,14 @@ jar.set('pb',token(user.id),{httpOnly:true,sameSite:'strict',path:'/'})
 }else{
 const user=await current()
 if(!user)throw Error()
+if(user.role==='Admin'){
+if(f.op==='reset'&&f.verify==='RESET'){await seed(true);return Response.json({})}
+if(f.op==='economics')return Response.json(economics(f))
+}
 return Response.json(await db.$transaction(t=>act(t,user,f))??{})
 }
 return Response.json({})
 }catch{return Response.json({error:'Check your details and permissions, then try again.'},{status:400})}
 }
+
 

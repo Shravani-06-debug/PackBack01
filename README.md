@@ -31,4 +31,5 @@ Next App Router renders role-specific pages. Forms post to a same-origin endpoin
 
 Everything is simulated. Keep this on your own machine. Anyone with access can switch roles when DEMO_MODE=true in server/.env. Set it false and restart to disable demo access. There is no production authentication. Before online deployment replace demo access, use a persistent hosted database such as Postgres and review security. Never commit secrets. The PDF's client/.env is included for compatibility. Next uses /api directly, without a separate Vite process.
 
-Run npm run check for strict types, Vitest and a production build. Run npm run e2e after building with port 3000 free and Microsoft Edge installed.
+Run npm run check for strict types, Vitest and a production build. Run npm run e2e after building with port 3127 free and Microsoft Edge installed.
+

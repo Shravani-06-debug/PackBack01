@@ -1,3 +1,4 @@
+import {review,manage} from './admin'
 import {Tx} from './db'
 import {User} from '@prisma/client'
 import {integer,positive,price} from './prices'
@@ -42,6 +43,7 @@ check(recipient&&d.status==='AWAITING_OTP');z.literal('123456').parse(f.otp)
 await transition('CONFIRMED')
 const lines=await t.depositLine.findMany({where:{depositId:d.id}})
 await pack(t,d,lines)
+await review(t,d,lines)
 await t.ledgerEntry.create({data:{userId:u.id,referenceId:d.id,type:'Deposit',amountPaise:lines.reduce((s,l)=>s+l.amountPaise,0)}})
 return
 }
@@ -89,8 +91,10 @@ const data={acceptedGrams,status,reason,receipt:z.string().max(100).parse(f.rece
 await t.sale.update({where:{id:f.id},data})
 await log(t,u.id,'Sale',f.id,status,data);return
 }
+if(['point','user','review'].includes(f.op))return manage(t,u,f)
 return transport(t,u,f)
 }
+
 
 
 
