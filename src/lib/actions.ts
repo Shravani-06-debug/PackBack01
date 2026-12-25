@@ -1,3 +1,4 @@
+import {reserve,hold} from './reserve'
 import {review,manage} from './admin'
 import {Tx} from './db'
 import {User} from '@prisma/client'
@@ -67,10 +68,15 @@ check(balance>=amountPaise)
 const row=await t.ledgerEntry.create({data:{userId:u.id,referenceId:z.uuid().parse(f.key),type:'UPI · Simulated',amountPaise:-amountPaise}})
 await log(t,u.id,'Ledger',row.id,'WITHDRAW',{amountPaise});return
 }
+if(f.op==='reserve'){
+role('Buyer');return reserve(t,f.id,u.id,f.quantity)
+}
 if(f.op==='dispatch'){
 role('Admin')
 const lot=await t.lot.update({where:{id:f.id,status:'LISTED'},data:{status:'SOLD'}})
 const buyer=await t.user.findFirstOrThrow({where:{id:f.buyer,role:'Buyer',active:true}})
+const held=await hold(t,lot.id)
+check(!held.buyer||held.buyer===buyer.id)
 const sale=await t.sale.create({data:{buyerId:buyer.id,lotId:lot.id,sentGrams:lot.grams,ratePaise:integer.parse(f.rate),status:'DISPATCHED'}})
 await log(t,u.id,'Lot',lot.id,'SOLD')
 await log(t,u.id,'Sale',sale.id,'DISPATCHED',sale);return
@@ -94,6 +100,7 @@ await log(t,u.id,'Sale',f.id,status,data);return
 if(['point','user','review'].includes(f.op))return manage(t,u,f)
 return transport(t,u,f)
 }
+
 
 
 
