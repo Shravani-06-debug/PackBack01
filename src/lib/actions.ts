@@ -65,8 +65,33 @@ check(balance>=amountPaise)
 const row=await t.ledgerEntry.create({data:{userId:u.id,referenceId:z.uuid().parse(f.key),type:'UPI · Simulated',amountPaise:-amountPaise}})
 await log(t,u.id,'Ledger',row.id,'WITHDRAW',{amountPaise});return
 }
+if(f.op==='dispatch'){
+role('Admin')
+const lot=await t.lot.update({where:{id:f.id,status:'LISTED'},data:{status:'SOLD'}})
+const buyer=await t.user.findFirstOrThrow({where:{id:f.buyer,role:'Buyer',active:true}})
+const sale=await t.sale.create({data:{buyerId:buyer.id,lotId:lot.id,sentGrams:lot.grams,ratePaise:integer.parse(f.rate),status:'DISPATCHED'}})
+await log(t,u.id,'Lot',lot.id,'SOLD')
+await log(t,u.id,'Sale',sale.id,'DISPATCHED',sale);return
+}
+if(f.op==='accept'||f.op==='process'){
+role('Buyer')
+const sale=await t.sale.findFirstOrThrow({where:{id:f.id,buyerId:u.id}})
+if(f.op==='process'){
+check(sale.acceptedGrams>0&&!sale.processed)
+await t.sale.update({where:{id:f.id},data:{processed:true}})
+await log(t,u.id,'Sale',f.id,'PROCESSED');return
+}
+check(sale.status==='DISPATCHED')
+const acceptedGrams=integer.max(sale.sentGrams).parse(f.accepted)
+const status=acceptedGrams===0?'REJECTED':acceptedGrams===sale.sentGrams?'ACCEPTED':'PARTLY_ACCEPTED'
+const reason=z.string().trim().min(status==='ACCEPTED'?0:1).parse(f.reason)
+const data={acceptedGrams,status,reason,receipt:z.string().max(100).parse(f.receipt)}
+await t.sale.update({where:{id:f.id},data})
+await log(t,u.id,'Sale',f.id,status,data);return
+}
 return transport(t,u,f)
 }
+
 
 
 

@@ -25,9 +25,10 @@ await t.depositBag.create({data:{lineId:line.id,bagId}})
 await t.intake.create({data:{bagId,receivedGrams:grams}})
 const {id:lotId}=await t.lot.create({data:{materialId,grams,route:'recycle',status:'SOLD'}})
 await t.lotSource.create({data:{lotId,bagId,grams}})
-const sale=await t.sale.create({data:{buyerId:'Buyer0',lotId,sentGrams:grams,acceptedGrams:grams,ratePaise:1500,status:'ACCEPTED'}})
-for(const [actor,entity,id,status] of [[attendantId,'Deposit',depositId,'DRAFT'],[attendantId,'Deposit',depositId,'AWAITING_OTP'],[residentId,'Deposit',depositId,'CONFIRMED'],[attendantId,'Bag',bagId,'OPEN'],[attendantId,'Bag',bagId,'SEALED'],['Driver0','Bag',bagId,'PICKED_UP'],['Sorter0','Bag',bagId,'RECEIVED'],['Sorter0','Bag',bagId,'SORTED'],['Sorter0','Lot',lotId,'OPEN'],['Sorter0','Lot',lotId,'LISTED'],['Admin0','Sale',sale.id,'DISPATCHED'],['Admin0','Lot',lotId,'SOLD'],['Buyer0','Sale',sale.id,'ACCEPTED']])await log(t,actor,entity,id,status,{grams},createdAt)
+const sale=await t.sale.create({data:{buyerId:'Buyer0',processed:true,lotId,sentGrams:grams,acceptedGrams:grams,ratePaise:1500,status:'ACCEPTED'}})
+for(const [actor,entity,id,status] of [[attendantId,'Deposit',depositId,'DRAFT'],[attendantId,'Deposit',depositId,'AWAITING_OTP'],[residentId,'Deposit',depositId,'CONFIRMED'],[attendantId,'Bag',bagId,'OPEN'],[attendantId,'Bag',bagId,'SEALED'],['Driver0','Bag',bagId,'PICKED_UP'],['Sorter0','Bag',bagId,'RECEIVED'],['Sorter0','Bag',bagId,'SORTED'],['Sorter0','Lot',lotId,'OPEN'],['Sorter0','Lot',lotId,'LISTED'],['Admin0','Sale',sale.id,'DISPATCHED'],['Admin0','Lot',lotId,'SOLD'],['Buyer0','Sale',sale.id,'ACCEPTED'],['Buyer0','Sale',sale.id,'PROCESSED']])await log(t,actor,entity,id,status,{grams},createdAt)
 }
 },{timeout:90000})
 }
+
 
