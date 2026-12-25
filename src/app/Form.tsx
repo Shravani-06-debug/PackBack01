@@ -1,4 +1,6 @@
 'use client'
+import hi from '@/lib/hi.json'
+import mr from '@/lib/mr.json'
 import {useState,ReactNode} from 'react'
 import {useRouter} from 'next/navigation'
 export default function Form({op,children,id}:{op:string,children:ReactNode,id?:string}){
@@ -13,5 +15,7 @@ const result=await r.json()
 if(!r.ok)return set(result.error)
 el.reset();set('');router.refresh()
 }catch{set('No connection, not saved')}
-}}><fieldset disabled={msg==='Saving…'}>{children}</fieldset><output aria-live="polite">{msg}</output></form>
+}}><fieldset disabled={msg==='Saving…'}>{children}</fieldset><output aria-live="polite">{msg&&(((document.cookie.includes('language=hi')?hi:document.cookie.includes('language=mr')?mr:{}) as Record<string,string>)[msg]||msg)}</output></form>
 }
+
+

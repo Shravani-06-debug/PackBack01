@@ -24,7 +24,7 @@
 - [x] 7. Admin dashboard, fraud flags and unit economics
 - [x] 8. Reuse marketplace
 - [x] 9. Doorstep pickup requests and society leaderboard
-- [ ] 10. Hindi and Marathi for resident screens
+- [x] 10. Hindi and Marathi for resident screens
 
 ## 1. Product
 

@@ -1,3 +1,4 @@
+import {translate} from '@/lib/i18n'
 import Deposits from './Deposits'
 import Wallet from './Wallet'
 import Transport from './Transport'
@@ -13,9 +14,11 @@ const tasks={
  Buyer:'Check deliveries and confirm accepted material.',
  Admin:'Manage collection points and monitor recovery.'
 }
-export function Workspace({user}:{user:User}){
-return <section><h2>{user.pointId?'Collection point · '+user.pointId:user.societyId||'Workspace'}</h2><p>{tasks[user.role as keyof typeof tasks]}</p>{user.role==='Admin'&&<Admin/>}{["Resident","Attendant"].includes(user.role)&&<Deposits user={user}/>}{user.role==='Resident'&&<Wallet user={user}/>}{['Admin','Attendant','Sorter','Driver'].includes(user.role)&&<Transport user={user}/>}{['Admin','Buyer'].includes(user.role)&&<Sales user={user}/>}{['Admin','Resident'].includes(user.role)&&<Community resident={user.role==='Resident'?user.id:undefined}/>}</section>
+export async function Workspace({user}:{user:User}){
+const tr=await translate(user.role==='Resident')
+return <section><h2>{user.pointId?'Collection point · '+user.pointId:user.societyId||'Workspace'}</h2><p>{tr(tasks[user.role as keyof typeof tasks])}</p>{user.role==='Admin'&&<Admin/>}{["Resident","Attendant"].includes(user.role)&&<Deposits user={user}/>}{user.role==='Resident'&&<Wallet user={user}/>}{['Admin','Attendant','Sorter','Driver'].includes(user.role)&&<Transport user={user}/>}{['Admin','Buyer'].includes(user.role)&&<Sales user={user}/>}{['Admin','Resident'].includes(user.role)&&<Community resident={user.role==='Resident'?user.id:undefined}/>}</section>
 }
+
 
 
 
