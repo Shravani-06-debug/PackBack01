@@ -1,3 +1,4 @@
+import {act} from '@/lib/actions'
 import {cookies} from 'next/headers'
 import {z} from 'zod'
 import {db,demo} from '@/lib/db'
@@ -16,8 +17,9 @@ jar.set('pb',token(user.id),{httpOnly:true,sameSite:'strict',path:'/'})
 }else{
 const user=await current()
 if(!user)throw Error()
-throw Error()
+return Response.json(await db.$transaction(t=>act(t,user,f))??{})
 }
 return Response.json({})
 }catch{return Response.json({error:'Check your details and permissions, then try again.'},{status:400})}
 }
+

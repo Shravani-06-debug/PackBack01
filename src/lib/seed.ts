@@ -1,9 +1,10 @@
+import {catalog} from './prices'
 import {db,Tx} from './db'
 import {log} from './log'
 export const roles=['Resident','Attendant','Driver','Sorter','Buyer','Admin'] as const
 export async function seed(reset=false){
 await db.$transaction(async(t:Tx)=>{
-if(await t.user.count()&&!reset)return
+if(await t.user.count()&&!reset)return catalog(t)
 if(reset)for(const table of ['Event','Flag','Sale','LotSource','Lot','Intake','Pickup','DepositBag','Bag','LedgerEntry','DepositLine','Deposit','Price','Material','User','CollectionPoint','Society'])await t.$executeRawUnsafe('DELETE FROM "'+table+'"')
 for(const name of ['Gulmohar','Lake View'])await t.society.create({data:{id:name,name}})
 for(const [i,partnerName] of ['Green Corner','Sunrise Stores','Patil Paper Mart'].entries())await t.collectionPoint.create({data:{id:'p'+i,partnerName,capacityGrams:50000}})
@@ -12,6 +13,7 @@ for(const role of roles)for(let i=0;i<(role==='Resident'?30:['Buyer','Attendant'
 await t.user.create({data:{id:role+i,role,phone:String(9000000001+n++),name:i?role+' '+(i+1):({Resident:'Asha Rao',Attendant:'Dev Shah',Admin:'Mira Kale',Driver:'Ali Khan',Sorter:'Nila Roy',Buyer:'Loop Works'})[role],pointId:role==='Attendant'?'p'+i:null,societyId:role==='Resident'?i%2?'Lake View':'Gulmohar':null}})
 await t.material.create({data:{id:'paper',name:'Newspaper',unit:'kg',stream:'recycle',icon:'📰',acceptanceRules:'Dry stacks only. No wet paper.'}})
 await t.price.create({data:{materialId:'paper',buyRate:1000,expectedSellRate:1500,validFrom:new Date(0)}})
+await catalog(t)
 for(let i=60;i>0;i--){
 const createdAt=new Date(Date.now()-i*86400000),residentId='Resident'+i%30,pointId='p'+i%3,attendantId='Attendant'+i%3,grams=2000+100*i,materialId='paper',amountPaise=grams
 const {id:depositId}=await t.deposit.create({data:{createdAt,residentId,pointId,attendantId,status:'CONFIRMED'}})
@@ -28,3 +30,4 @@ for(const [actor,entity,id,status] of [[attendantId,'Deposit',depositId,'DRAFT']
 }
 },{timeout:90000})
 }
+
