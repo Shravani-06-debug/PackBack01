@@ -1,3 +1,4 @@
+import {pickupWeight} from './community'
 import {reserve,hold} from './reserve'
 import {review,manage} from './admin'
 import {Tx} from './db'
@@ -68,6 +69,12 @@ check(balance>=amountPaise)
 const row=await t.ledgerEntry.create({data:{userId:u.id,referenceId:z.uuid().parse(f.key),type:'UPI · Simulated',amountPaise:-amountPaise}})
 await log(t,u.id,'Ledger',row.id,'WITHDRAW',{amountPaise});return
 }
+if(f.op==='door'){
+role('Resident')
+const id=z.uuid().parse(f.key)
+if(await t.event.findFirst({where:{entityId:id}}))return
+await log(t,u.id,'Doorstep',id,'REQUESTED',{grams:pickupWeight.parse(f.grams),address:z.string().trim().min(3).max(150).parse(f.address)});return
+}
 if(f.op==='reserve'){
 role('Buyer');return reserve(t,f.id,u.id,f.quantity)
 }
@@ -100,6 +107,7 @@ await log(t,u.id,'Sale',f.id,status,data);return
 if(['point','user','review'].includes(f.op))return manage(t,u,f)
 return transport(t,u,f)
 }
+
 
 
 
